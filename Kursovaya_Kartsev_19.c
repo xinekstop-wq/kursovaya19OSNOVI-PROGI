@@ -1,216 +1,132 @@
 #define _CRT_SECURE_NO_WARNINGS
-#include <ctype.h>
-#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 #include <time.h>
 
 #ifdef _WIN32
 #include <windows.h>
 #endif
 
-#define MAX_SIZE 20
-#define MAX_VALUE 9999
-#define LINE_SIZE 256
-#define INT_BYTES 4 /* Размер int в целевой сборке Visual Studio. */
+#define MAX_COLS 20
+#define INT_BYTES 4
 
-int read_line(FILE *input, char line[LINE_SIZE])
-{
-    int ch;
+// Одна строка матрицы в памяти.
+typedef int Row[MAX_COLS];
 
-    if (fgets(line, LINE_SIZE, input) == NULL) return 0;
-    if (strchr(line, '\n') != NULL) return 1;
-    ch = fgetc(input);
-    if (ch == EOF || ch == '\n') return 1;
-    while ((ch = fgetc(input)) != EOF && ch != '\n') {
-        /* Пропускаем хвост длинной строки. */
-    }
-    return -1;
-}
-
-int read_numbers(const char *line, int numbers[], int count, int low, int high)
-{
-    char *end;
-    long value;
-    int i;
-
-    for (i = 0; i < count; i++) {
-        errno = 0;
-        value = strtol(line, &end, 10);
-        if (end == line || errno == ERANGE || value < low || value > high ||
-            (*end != '\0' && !isspace((unsigned char)*end))) return 0;
-        numbers[i] = (int)value;
-        line = end;
-    }
-    while (isspace((unsigned char)*line)) line++;
-    return *line == '\0';
-}
-
-int ask_numbers(const char *prompt, int numbers[], int count, int low, int high)
-{
-    char line[LINE_SIZE];
-    int status;
-
-    for (;;) {
-        printf("%s", prompt);
-        fflush(stdout);
-        status = read_line(stdin, line);
-        if (status == 0) return 0;
-        if (status == 1 && read_numbers(line, numbers, count, low, high)) return 1;
-        printf("Нужно целых чисел: %d, допустимый диапазон: %d..%d.\n",
-               count, low, high);
-    }
-}
-
-int fill_matrix(FILE *input, int *a, int rows, int cols)
-{
-    char line[LINE_SIZE];
-    int i, ch;
-
-    for (i = 0; i < rows; i++) {
-        if (input == stdin) {
-            printf("Строка %d. ", i + 1);
-            if (!ask_numbers("Введите числа: ", a + i * cols, cols, -MAX_VALUE, MAX_VALUE))
-                return 0;
-        } else if (read_line(input, line) != 1 ||
-                   !read_numbers(line, a + i * cols, cols, -MAX_VALUE, MAX_VALUE)) {
-            return 0;
-        }
-    }
-
-    if (input == stdin) return 1;
-    do {
-        ch = fgetc(input);
-    } while (ch != EOF && isspace((unsigned char)ch));
-    return ch == EOF && !ferror(input);
-}
-
-int fill_random(int *a, int size)
-{
-    int range[2], i;
-
-    do {
-        if (!ask_numbers("Нижняя и верхняя границы (-9999–9999): ",
-                         range, 2, -MAX_VALUE, MAX_VALUE)) return 0;
-        if (range[0] > range[1]) {
-            puts("Нижняя граница должна быть не больше верхней.");
-        }
-    } while (range[0] > range[1]);
-
-    for (i = 0; i < size; i++) {
-        a[i] = range[0] + rand() % (range[1] - range[0] + 1);
-    }
-    return 1;
-}
-
-void print_matrix(const int *a, int rows, int cols)
+void print_matrix(Row *a, int rows, int cols)
 {
     int i, j;
 
     for (i = 0; i < rows; i++) {
-        for (j = 0; j < cols; j++) printf("%6d", a[i * cols + j]);
+        for (j = 0; j < cols; j++) {
+            printf("%6d", a[i][j]);
+        }
         putchar('\n');
     }
 }
 
-long find_positive(const int *a, int rows, int cols, int *count)
-{
-    int i, j, value;
-    long sum = 0;
-
-    *count = 0;
-    for (i = 0; i < rows; i++) {
-        for (j = i + 1; j < cols; j++) {
-            value = a[i * cols + j];
-            if (value > 0) {
-                sum += value;
-                (*count)++;
-            }
-        }
-    }
-    return sum;
-}
-
 int main(void)
 {
-    int *a;
-    int option, size[2], rows, cols, ok, count;
+    Row *a;
+    int mode, rows, cols, show;
+    int i, j, count;
     long sum;
-    FILE *input;
-    char line[LINE_SIZE];
 
 #ifdef _WIN32
     SetConsoleCP(CP_UTF8);
     SetConsoleOutputCP(CP_UTF8);
 #endif
     srand((unsigned int)time(NULL));
-    puts("Курсовой проект. Карцев Иван Игоревич, бОТИ-262, вариант 19");
-    puts("Сумма и число положительных элементов над главной диагональю.");
+    puts("Курсовой проект. Вариант 19.");
 
-    for (;;) {
-        puts("\n1 — ввести матрицу вручную");
-        puts("2 — заполнить случайными числами");
-        puts("3 — прочитать матрицу из файла");
+    while (1) {
+        // Выбор способа заполнения и ввод размеров.
+        puts("\n1 — ввод с клавиатуры");
+        puts("2 — случайное заполнение");
         puts("0 — выход");
-        if (!ask_numbers("Выбор: ", &option, 1, 0, 3) || option == 0) break;
-
-        input = stdin;
-        if (option == 3) {
-            printf("Имя текстового файла: ");
-            fflush(stdout);
-            if (read_line(stdin, line) != 1) {
-                puts("Не удалось прочитать имя файла.");
-                continue;
-            }
-            line[strcspn(line, "\r\n")] = '\0';
-            input = fopen(line, "r");
-            if (input == NULL) {
-                puts("Не удалось открыть файл.");
-                continue;
-            }
-            if (read_line(input, line) != 1 ||
-                !read_numbers(line, size, 2, 1, MAX_SIZE)) {
-                puts("Ошибка в файле: проверьте размеры и строки матрицы.");
-                fclose(input);
-                continue;
-            }
-        } else if (!ask_numbers("Число строк и столбцов (1–20): ",
-                                size, 2, 1, MAX_SIZE)) {
+        printf("Выбор: ");
+        if (scanf("%d", &mode) != 1) {
             break;
         }
+        if (mode == 0) {
+            break;
+        }
+        if (mode != 1 && mode != 2) {
+            puts("Выберите 0, 1 или 2.");
+            continue;
+        }
 
-        rows = size[0];
-        cols = size[1];
-        a = malloc(rows * cols * INT_BYTES);
+        printf("Строки и столбцы (от 1 до 20): ");
+        if (scanf("%d%d", &rows, &cols) != 2) {
+            puts("Нужны два целых числа.");
+            break;
+        }
+        if (rows < 1 || rows > 20 || cols < 1 || cols > MAX_COLS) {
+            puts("Размеры должны быть от 1 до 20.");
+            continue;
+        }
+
+        // Выделение памяти и заполнение матрицы.
+        a = malloc(rows * MAX_COLS * INT_BYTES);
         if (a == NULL) {
-            if (option == 3) fclose(input);
-            puts("Не удалось выделить память под матрицу.");
+            puts("Не удалось выделить память.");
             return 1;
         }
 
-        if (option == 2) {
-            ok = fill_random(a, rows * cols);
-        } else {
-            if (option == 1) puts("Введите каждую строку через пробел (числа от -9999 до 9999).");
-            ok = fill_matrix(input, a, rows, cols);
+        if (mode == 1) {
+            puts("Введите целые элементы от -9999 до 9999 по строкам:");
         }
-        if (option == 3) fclose(input);
+        for (i = 0; i < rows; i++) {
+            for (j = 0; j < cols; j++) {
+                if (mode == 1) {
+                    if (scanf("%d", &a[i][j]) != 1 ||
+                        a[i][j] < -9999 || a[i][j] > 9999) {
+                        puts("Некорректный элемент матрицы.");
+                        free(a);
+                        return 1;
+                    }
+                } else {
+                    a[i][j] = rand() % 19 - 9;
+                }
+            }
+        }
 
-        if (ok) {
+        // Выбор показа результата перед преобразованием.
+        do {
+            printf("Показать матрицы и результат? (1 — да, 0 — нет): ");
+            if (scanf("%d", &show) != 1) {
+                free(a);
+                return 0;
+            }
+        } while (show != 0 && show != 1);
+        if (show == 1) {
             puts("\nИсходная матрица:");
             print_matrix(a, rows, cols);
-            sum = find_positive(a, rows, cols, &count);
-            printf("Количество положительных элементов: %d\n", count);
-            printf("Сумма положительных элементов: %ld\n", sum);
-            if (count == 0) puts("Над главной диагональю нет положительных элементов.");
+        }
+
+        // Подсчёт и преобразование матрицы.
+        sum = 0;
+        count = 0;
+        for (i = 0; i < rows; i++) {
+            for (j = 0; j < cols; j++) {
+                if (j > i && a[i][j] > 0) {
+                    sum += a[i][j];
+                    count++;
+                } else {
+                    a[i][j] = 0;
+                }
+            }
+        }
+
+        // Вывод результата и освобождение памяти.
+        if (show == 1) {
+            puts("Положительные элементы над главной диагональю:");
+            print_matrix(a, rows, cols);
+            printf("Количество: %d\n", count);
+            printf("Сумма: %ld\n", sum);
         }
         free(a);
-
-        if (!ok) {
-            if (option != 3) break;
-            puts("Ошибка в файле: проверьте размеры и строки матрицы.");
-        }
     }
+
     return 0;
 }
