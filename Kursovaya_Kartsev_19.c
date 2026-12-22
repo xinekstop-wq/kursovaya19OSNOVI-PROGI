@@ -1,45 +1,46 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 #include <locale.h>
-#include <stdlib.h>
 #include <time.h>
+#include <stdlib.h>
 
 #define MAX_SIZE 20
 #define MAX_VALUE 9999
 #define RANDOM_LIMIT 9
 
-int inputManual(int matrix[], int size);
-int randomNumber(int limit);
-int printMatrix(const int matrix[], int rows, int cols);
-int transformMatrix(int matrix[], int rows, int cols);
+int **createMatrix(int rows, int cols);
+int fillMatrix(int **matrix, int rows, int cols, int choice);
+int printMatrix(int **matrix, int rows, int cols);
+int askShow();
 
 int main()
 {
-    int *matrix;
-    int rows, cols, size, i;
-    int choice, show, count, sum;
+    int choice, rows, cols, show, success;
+    int count, sum;
+    int **matrix;
 
     setlocale(LC_ALL, "");
     srand((unsigned)time(NULL));
-    puts("Курсовой проект. Вариант 19. Карцев И.И., бОТИ-262");
-    puts("Сумма и количество положительных элементов над главной диагональю.");
+
+    printf("Курсовой проект. Вариант 19. Карцев И.И., бОТИ-262\n");
+    printf("Сумма и количество положительных элементов над главной диагональю.\n");
 
     while (1) {
-        puts("\n1 — ввод с клавиатуры");
-        puts("2 — случайное заполнение");
-        puts("0 — выход");
+        printf("\n1 — ввод с клавиатуры\n");
+        printf("2 — случайное заполнение\n");
+        printf("0 — выход\n");
         printf("Выбор: ");
         if (scanf("%d", &choice) != 1 || choice == 0)
             break;
 
         if (choice != 1 && choice != 2) {
-            puts("Выберите 0, 1 или 2.");
+            printf("Выберите 0, 1 или 2.\n");
             continue;
         }
 
         printf("Строки и столбцы (от 1 до %d): ", MAX_SIZE);
         if (scanf("%d%d", &rows, &cols) != 2) {
-            puts("Нужны два целых числа.");
+            printf("Нужны два целых числа.\n");
             break;
         }
         if (rows < 1 || rows > MAX_SIZE || cols < 1 || cols > MAX_SIZE) {
@@ -47,85 +48,101 @@ int main()
             continue;
         }
 
-        size = rows * cols;
-        matrix = (int*)malloc(rows * cols * sizeof(int));
+        matrix = createMatrix(rows, cols);
         if (matrix == NULL) {
-            puts("Не удалось выделить память.");
+            printf("Не удалось выделить память.\n");
             return 1;
         }
 
-        switch (choice) {
-        case 1:
-            if (inputManual(matrix, size) == 0) {
-                puts("Некорректный элемент матрицы.");
-                free(matrix);
-                return 1;
-            }
-            break;
-        case 2:
-            for (i = 0; i < size; i++)
-                matrix[i] = randomNumber(RANDOM_LIMIT);
-            break;
+        success = fillMatrix(matrix, rows, cols, choice);
+        show = 0;
+        if (success == 0) {
+            printf("Некорректный элемент матрицы.\n");
+        } else {
+            show = askShow();
         }
 
-        do {
-            printf("Показать матрицы и результат? (1 — да, 0 — нет): ");
-            if (scanf("%d", &show) != 1) {
-                free(matrix);
-                return 0;
+        if (success == 1 && show != -1) {
+            if (show == 1) {
+                printf("\nИсходная матрица:\n");
+                success = printMatrix(matrix, rows, cols);
             }
-        } while (show != 0 && show != 1);
 
-        if (show == 1) {
-            puts("\nИсходная матрица:");
-            if (printMatrix(matrix, rows, cols) == 0) {
-                free(matrix);
-                return 1;
+            count = 0;
+            sum = 0;
+            for (int i = 0; i < rows; i++) {
+                for (int j = 0; j < cols; j++) {
+                    if (j > i && matrix[i][j] > 0) {
+                        count++;
+                        sum += matrix[i][j];
+                    } else {
+                        matrix[i][j] = 0;
+                    }
+                }
+            }
+
+            if (show == 1 && success == 1) {
+                printf("Положительные элементы над главной диагональю:\n");
+                success = printMatrix(matrix, rows, cols);
+                printf("Количество: %d\nСумма: %d\n", count, sum);
             }
         }
 
-        count = transformMatrix(matrix, rows, cols);
-        sum = 0;
-        for (i = 0; i < size; i++)
-            sum += matrix[i];
-
-        if (show == 1) {
-            puts("Положительные элементы над главной диагональю:");
-            if (printMatrix(matrix, rows, cols) == 0) {
-                free(matrix);
-                return 1;
-            }
-            printf("Количество: %d\nСумма: %d\n", count, sum);
-        }
+        for (int i = 0; i < rows; i++)
+            free(matrix[i]);
         free(matrix);
+
+        if (success == 0)
+            return 1;
+        if (show == -1)
+            break;
     }
     return 0;
 }
 
-int inputManual(int matrix[], int size)
+int **createMatrix(int rows, int cols)
 {
-    int i;
-    printf("Введите элементы от -%d до %d по строкам:\n", MAX_VALUE, MAX_VALUE);
-    for (i = 0; i < size; i++) {
-        if (scanf("%d", &matrix[i]) != 1)
-            return 0;
-        if (matrix[i] < -MAX_VALUE || matrix[i] > MAX_VALUE)
-            return 0;
+    int **matrix = (int**)malloc(rows * sizeof(int*));
+    if (matrix == NULL)
+        return NULL;
+
+    for (int i = 0; i < rows; i++) {
+        matrix[i] = (int*)malloc(cols * sizeof(int));
+        if (matrix[i] == NULL) {
+            for (int j = 0; j < i; j++)
+                free(matrix[j]);
+            free(matrix);
+            return NULL;
+        }
+    }
+    return matrix;
+}
+
+int fillMatrix(int **matrix, int rows, int cols, int choice)
+{
+    if (choice == 1)
+        printf("Введите элементы от -%d до %d по строкам:\n", MAX_VALUE, MAX_VALUE);
+
+    for (int i = 0; i < rows; i++) {
+        for (int j = 0; j < cols; j++) {
+            if (choice == 1) {
+                if (scanf("%d", &matrix[i][j]) != 1)
+                    return 0;
+                if (matrix[i][j] < -MAX_VALUE || matrix[i][j] > MAX_VALUE)
+                    return 0;
+            } else {
+                matrix[i][j] = rand() % (2 * RANDOM_LIMIT + 1) - RANDOM_LIMIT;
+            }
+        }
     }
     return 1;
 }
 
-int randomNumber(int limit)
+int printMatrix(int **matrix, int rows, int cols)
 {
-    return rand() % (2 * limit + 1) - limit;
-}
-
-int printMatrix(const int matrix[], int rows, int cols)
-{
-    int i, j;
-    for (i = 0; i < rows; i++) {
-        for (j = 0; j < cols; j++) {
-            if (printf("%6d", matrix[i * cols + j]) < 0)
+    for (int i = 0; i < rows; i++) {
+        for (int j = 0; j < cols; j++) {
+            if (printf("%6d", matrix[i][j]) < 0)
                 return 0;
         }
         if (printf("\n") < 0)
@@ -134,18 +151,13 @@ int printMatrix(const int matrix[], int rows, int cols)
     return 1;
 }
 
-int transformMatrix(int matrix[], int rows, int cols)
+int askShow()
 {
-    int i, j, index;
-    int count = 0;
-    for (i = 0; i < rows; i++) {
-        for (j = 0; j < cols; j++) {
-            index = i * cols + j;
-            if (j > i && matrix[index] > 0)
-                count++;
-            else
-                matrix[index] = 0;
-        }
-    }
-    return count;
+    int show;
+    do {
+        printf("Показать матрицы и результат? (1 — да, 0 — нет): ");
+        if (scanf("%d", &show) != 1)
+            return -1;
+    } while (show != 0 && show != 1);
+    return show;
 }
