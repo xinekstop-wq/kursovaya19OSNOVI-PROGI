@@ -1,105 +1,74 @@
 // Вариант 19. Сумма и количество положительных элементов над главной диагональю.
-// Отключаем предупреждения Visual Studio об использовании scanf.
 #define _CRT_SECURE_NO_WARNINGS
-// stdio.h — ввод и вывод, stdlib.h — память и случайные числа,
-// time.h — текущее время для настройки генератора.
 #include <stdio.h>
+#include <locale.h>
 #include <stdlib.h>
 #include <time.h>
-// windows.h нужен только в Windows для настройки русских букв в консоли.
-#ifdef _WIN32
-#include <windows.h>
-#endif
 
-// Ограничения для размеров, ручного ввода и случайных чисел соответственно.
 #define MAX_SIZE 20
 #define MAX_VALUE 9999
 #define RANDOM_LIMIT 9
 
-// Объявления функций. По ним компилятор знает, как вызывать функции из main.
-// matrix[] — элементы матрицы, size — их общее число.
-// rows — число строк, cols — число столбцов. void означает, что функция ничего не возвращает.
-// Ручной ввод. Возвращает 1 при успехе и 0 при ошибке.
+// Объявления функций
 int inputManual(int matrix[], int size);
-// Заполняет матрицу случайными числами.
 void inputRandom(int matrix[], int size);
-// Выводит матрицу. const запрещает менять её элементы внутри этой функции.
 void printMatrix(const int matrix[], int rows, int cols);
-// Преобразует матрицу, возвращает количество и записывает сумму через указатель.
-int processMatrix(int matrix[], int rows, int cols, int *sum);
+void transformMatrix(int matrix[], int rows, int cols);
 
-// Отсюда начинается программа. Код возврата 0 означает нормальное завершение.
 int main(void)
 {
-    // Указатель на первый элемент матрицы. Память выделим после ввода размеров.
     int *matrix;
-    int rows, cols, size;
-    // choice — пункт меню, show — показывать ли результат, count — количество, sum — сумма.
+    int rows, cols, size, i;
     int choice, show, count, sum;
 
-#ifdef _WIN32
-    // Устанавливаем кодировку UTF-8 для ввода и вывода в Windows.
-    SetConsoleCP(CP_UTF8);
-    SetConsoleOutputCP(CP_UTF8);
-#endif
-    // Настраиваем генератор один раз при запуске. Начальное значение берём из часов.
+    setlocale(LC_ALL, "");
     srand((unsigned)time(NULL));
     puts("Курсовой проект. Вариант 19. Карцев И.И., бОТИ-262");
     puts("Сумма и количество положительных элементов над главной диагональю.");
 
-    // Повторяем меню, пока пользователь не выберет выход или ввод не прервётся.
     while (1) {
         puts("\n1 — ввод с клавиатуры");
         puts("2 — случайное заполнение");
         puts("0 — выход");
         printf("Выбор: ");
-        // &choice — адрес, куда scanf запишет число. При успехе scanf вернёт 1.
-        // Оператор || означает «или». break завершает цикл меню.
         if (scanf("%d", &choice) != 1 || choice == 0)
             break;
 
-        // Если не выбрали ни 1, ни 2, оператор continue вернёт нас в начало меню.
         if (choice != 1 && choice != 2) {
             puts("Выберите 0, 1 или 2.");
             continue;
         }
 
         printf("Строки и столбцы (от 1 до %d): ", MAX_SIZE);
-        // Проверяем, что удалось прочитать оба размера.
         if (scanf("%d%d", &rows, &cols) != 2) {
             puts("Нужны два целых числа.");
             break;
         }
-        // Проверяем каждый размер до выделения памяти.
         if (rows < 1 || rows > MAX_SIZE || cols < 1 || cols > MAX_SIZE) {
             printf("Размеры должны быть от 1 до %d.\n", MAX_SIZE);
             continue;
         }
 
-        // Например, для 3 строк и 4 столбцов нужно 12 целых чисел.
         size = rows * cols;
-        // malloc получает размер в байтах. sizeof(int) — размер одного целого числа.
         matrix = malloc(size * sizeof(int));
-        // NULL означает, что выделить память не удалось.
         if (matrix == NULL) {
             puts("Не удалось выделить память.");
             return 1;
         }
 
-        // Для пункта 1 вводим числа вручную, для пункта 2 вызываем генератор.
-        if (choice == 1) {
-            // Знак ! меняет смысл проверки. Сюда попадём, если функция вернула 0.
-            // Перед выходом освобождаем память, которую уже успели выделить.
-            if (!inputManual(matrix, size)) {
+        switch (choice) {
+        case 1:
+            if (inputManual(matrix, size) == 0) {
                 puts("Некорректный элемент матрицы.");
                 free(matrix);
                 return 1;
             }
-        } else {
+            break;
+        case 2:
             inputRandom(matrix, size);
+            break;
         }
 
-        // Спрашиваем хотя бы один раз. Если ввели другое число, повторяем вопрос.
         do {
             printf("Показать матрицы и результат? (1 — да, 0 — нет): ");
             if (scanf("%d", &show) != 1) {
@@ -108,91 +77,76 @@ int main(void)
             }
         } while (show != 0 && show != 1);
 
-        // Печатаем исходные числа до обработки, пока они ещё не заменены нулями.
         if (show == 1) {
             puts("\nИсходная матрица:");
             printMatrix(matrix, rows, cols);
         }
 
-        // Обрабатываем матрицу даже при отключённом выводе.
-        // count получает результат return, а &sum передаёт адрес переменной для суммы.
-        count = processMatrix(matrix, rows, cols, &sum);
+        transformMatrix(matrix, rows, cols);
+
+        // После преобразования считаем оставшиеся положительные числа
+        count = 0;
+        sum = 0;
+        for (i = 0; i < size; i++) {
+            if (matrix[i] > 0) {
+                count++;
+                sum += matrix[i];
+            }
+        }
 
         if (show == 1) {
-            // Теперь в той же памяти хранится преобразованная матрица.
             puts("Положительные элементы над главной диагональю:");
             printMatrix(matrix, rows, cols);
             printf("Количество: %d\nСумма: %d\n", count, sum);
         }
-        // Освобождаем память перед следующим показом меню.
         free(matrix);
     }
     return 0;
 }
 
-// Вводим элементы по строкам. При ошибке возвращаем 0.
+// Ввод с клавиатуры
 int inputManual(int matrix[], int size)
 {
     int i;
     printf("Введите элементы от -%d до %d по строкам:\n", MAX_VALUE, MAX_VALUE);
     for (i = 0; i < size; i++) {
-        // Читаем одно целое число в очередную ячейку массива.
         if (scanf("%d", &matrix[i]) != 1)
             return 0;
-        // Значения на границах диапазона допустимы.
         if (matrix[i] < -MAX_VALUE || matrix[i] > MAX_VALUE)
             return 0;
     }
     return 1;
 }
 
-// Заполняем матрицу случайными числами от -9 до 9.
+// Случайные числа от -9 до 9
 void inputRandom(int matrix[], int size)
 {
     int i;
-    // При RANDOM_LIMIT = 9 остаток от деления на 19 лежит от 0 до 18.
-    // Вычитаем 9 и получаем диапазон от -9 до 9.
     for (i = 0; i < size; i++)
         matrix[i] = rand() % (2 * RANDOM_LIMIT + 1) - RANDOM_LIMIT;
 }
 
-// В памяти строки идут подряд. Каждая строка занимает cols элементов.
+// Вывод матрицы по строкам
 void printMatrix(const int matrix[], int rows, int cols)
 {
     int i, j;
-    // Внешний цикл перебирает строки, внутренний — столбцы.
     for (i = 0; i < rows; i++) {
         for (j = 0; j < cols; j++)
-            // Отводим под каждое число 6 позиций, чтобы столбцы были ровными.
             printf("%6d", matrix[i * cols + j]);
         printf("\n");
     }
 }
 
-// Возвращаем количество, а сумму записываем по переданному адресу.
-int processMatrix(int matrix[], int rows, int cols, int *sum)
+// Оставляем только положительные числа над главной диагональю
+void transformMatrix(int matrix[], int rows, int cols)
 {
     int i, j, index;
-    int count = 0;
-    // При каждой новой обработке начинаем с нуля. *sum — значение по адресу sum.
-    *sum = 0;
-
     for (i = 0; i < rows; i++) {
         for (j = 0; j < cols; j++) {
-            // Нумерация с нуля. Пропускаем i полных строк и ещё j элементов.
-            // Например, при cols = 4 ячейка второй строки и третьего столбца имеет индекс 1 * 4 + 2 = 6.
             index = i * cols + j;
-            // Над главной диагональю номер столбца больше номера строки.
-            // Знак && означает «и». Оба условия должны выполняться одновременно.
-            if (j > i && matrix[index] > 0) {
-                // Прибавляем число к сумме и увеличиваем счётчик на один.
-                *sum += matrix[index];
-                count++;
-            } else {
-                // Все остальные элементы заменяем нулями, включая главную диагональ.
+            if (j <= i || matrix[index] <= 0) {
                 matrix[index] = 0;
             }
         }
     }
-    return count;
 }
