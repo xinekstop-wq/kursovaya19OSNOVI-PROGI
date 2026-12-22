@@ -1,4 +1,3 @@
-// Вариант 19. Сумма и количество положительных элементов над главной диагональю.
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 #include <locale.h>
@@ -9,13 +8,12 @@
 #define MAX_VALUE 9999
 #define RANDOM_LIMIT 9
 
-// Объявления функций
 int inputManual(int matrix[], int size);
-void inputRandom(int matrix[], int size);
-void printMatrix(const int matrix[], int rows, int cols);
-void transformMatrix(int matrix[], int rows, int cols);
+int randomNumber(int limit);
+int printMatrix(const int matrix[], int rows, int cols);
+int transformMatrix(int matrix[], int rows, int cols);
 
-int main(void)
+int main()
 {
     int *matrix;
     int rows, cols, size, i;
@@ -50,7 +48,7 @@ int main(void)
         }
 
         size = rows * cols;
-        matrix = malloc(size * sizeof(int));
+        matrix = (int*)malloc(rows * cols * sizeof(int));
         if (matrix == NULL) {
             puts("Не удалось выделить память.");
             return 1;
@@ -65,7 +63,8 @@ int main(void)
             }
             break;
         case 2:
-            inputRandom(matrix, size);
+            for (i = 0; i < size; i++)
+                matrix[i] = randomNumber(RANDOM_LIMIT);
             break;
         }
 
@@ -79,24 +78,23 @@ int main(void)
 
         if (show == 1) {
             puts("\nИсходная матрица:");
-            printMatrix(matrix, rows, cols);
-        }
-
-        transformMatrix(matrix, rows, cols);
-
-        // После преобразования считаем оставшиеся положительные числа
-        count = 0;
-        sum = 0;
-        for (i = 0; i < size; i++) {
-            if (matrix[i] > 0) {
-                count++;
-                sum += matrix[i];
+            if (printMatrix(matrix, rows, cols) == 0) {
+                free(matrix);
+                return 1;
             }
         }
 
+        count = transformMatrix(matrix, rows, cols);
+        sum = 0;
+        for (i = 0; i < size; i++)
+            sum += matrix[i];
+
         if (show == 1) {
             puts("Положительные элементы над главной диагональю:");
-            printMatrix(matrix, rows, cols);
+            if (printMatrix(matrix, rows, cols) == 0) {
+                free(matrix);
+                return 1;
+            }
             printf("Количество: %d\nСумма: %d\n", count, sum);
         }
         free(matrix);
@@ -104,7 +102,6 @@ int main(void)
     return 0;
 }
 
-// Ввод с клавиатуры
 int inputManual(int matrix[], int size)
 {
     int i;
@@ -118,35 +115,37 @@ int inputManual(int matrix[], int size)
     return 1;
 }
 
-// Случайные числа от -9 до 9
-void inputRandom(int matrix[], int size)
+int randomNumber(int limit)
 {
-    int i;
-    for (i = 0; i < size; i++)
-        matrix[i] = rand() % (2 * RANDOM_LIMIT + 1) - RANDOM_LIMIT;
+    return rand() % (2 * limit + 1) - limit;
 }
 
-// Вывод матрицы по строкам
-void printMatrix(const int matrix[], int rows, int cols)
+int printMatrix(const int matrix[], int rows, int cols)
 {
     int i, j;
     for (i = 0; i < rows; i++) {
-        for (j = 0; j < cols; j++)
-            printf("%6d", matrix[i * cols + j]);
-        printf("\n");
+        for (j = 0; j < cols; j++) {
+            if (printf("%6d", matrix[i * cols + j]) < 0)
+                return 0;
+        }
+        if (printf("\n") < 0)
+            return 0;
     }
+    return 1;
 }
 
-// Оставляем только положительные числа над главной диагональю
-void transformMatrix(int matrix[], int rows, int cols)
+int transformMatrix(int matrix[], int rows, int cols)
 {
     int i, j, index;
+    int count = 0;
     for (i = 0; i < rows; i++) {
         for (j = 0; j < cols; j++) {
             index = i * cols + j;
-            if (j <= i || matrix[index] <= 0) {
+            if (j > i && matrix[index] > 0)
+                count++;
+            else
                 matrix[index] = 0;
-            }
         }
     }
+    return count;
 }
